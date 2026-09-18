@@ -1,0 +1,377 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>redstoner</title>
+<style>
+  :root {
+    --glass: rgba(14, 12, 16, .88);   /* the one knob: 1 = solid, .5 = ghost */
+    --edge: rgba(255, 255, 255, .09);
+    --ink: #e9e6ef;
+    --dim: #8d8797;
+    --red: #e2413a;
+    --lit: #ff6a5e;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: transparent; }
+  body {
+    font: 13px/1.5 "JetBrains Mono", "DejaVu Sans Mono", monospace;
+    color: var(--ink);
+    padding: 10px;
+    -webkit-user-select: none;
+  }
+  .card {
+    height: 100%;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    background: var(--glass);
+    backdrop-filter: blur(22px) saturate(140%);
+    border: 1px solid var(--edge);
+    border-radius: 14px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .45);
+    overflow: hidden;
+  }
+  header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--edge);
+    background: linear-gradient(rgba(255,255,255,.04), transparent);
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: .06em; }
+  .torch { width: 9px; height: 9px; border-radius: 50%; background: var(--lit);
+           box-shadow: 0 0 10px var(--red), 0 0 22px rgba(226,65,58,.55); }
+  .seg { display: flex; gap: 2px; margin-left: auto; padding: 2px;
+         background: rgba(255,255,255,.05); border-radius: 9px; }
+  .seg button, .ghost {
+    font: inherit; color: var(--dim); background: none; border: 0;
+    padding: 4px 10px; border-radius: 7px; cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] { background: rgba(226,65,58,.22); color: #ffd9d5; }
+  .seg button:hover, .ghost:hover { color: var(--ink); }
+  .ghost { border: 1px solid var(--edge); }
+
+  main { display: grid; grid-template-columns: auto 1fr; min-height: 0; }
+  .table { overflow-y: auto; padding: 10px; border-right: 1px solid var(--edge); }
+  .head { display: flex; gap: 6px; color: var(--dim); padding: 0 6px 7px; letter-spacing: .12em; }
+  .head span { width: 17px; text-align: center; }
+  .head .o { width: auto; margin-left: 8px; }
+  .row { display: flex; align-items: center; gap: 6px; width: 100%;
+         font: inherit; color: var(--dim); background: none; border: 0;
+         padding: 3px 6px; border-radius: 7px; cursor: pointer; }
+  .row:hover { background: rgba(255,255,255,.05); }
+  .row b { width: 17px; text-align: center; font-weight: 400; }
+  .row[data-on="1"] { color: var(--ink); }
+  .dot { width: 9px; height: 9px; margin-left: 8px; border-radius: 50%;
+         border: 1px solid rgba(255,255,255,.22); }
+  .row[data-on="1"] .dot { background: var(--lit); border-color: transparent;
+                           box-shadow: 0 0 9px var(--red); }
+
+  .out { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto;
+         gap: 10px; padding: 14px 16px; min-height: 0; }
+  .detail { overflow-y: auto; min-height: 0; max-height: 36vh; font-size: 12px; }
+  .detail .gate { padding: 1px 0; }
+  .expr { font-size: 15px; color: #fff; word-break: break-word; }
+  .expr em { color: var(--lit); font-style: normal; }
+  h2 { font-size: 10px; font-weight: 400; letter-spacing: .16em; text-transform: uppercase;
+       color: var(--dim); margin: 10px 0 4px; }
+  h2:first-child { margin-top: 0; }
+  .gate { display: flex; gap: 8px; padding: 3px 0; }
+  .gate code { color: var(--lit); }
+  .gate span { color: var(--dim); }
+  .cost { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { padding: 4px 9px; border-radius: 999px; border: 1px solid var(--edge);
+          background: rgba(255,255,255,.04); color: var(--dim); }
+  .chip b { color: var(--ink); font-weight: 600; }
+  .map { padding: 10px 8px; border-radius: 9px; min-height: 0; overflow: auto;
+         border: 1px solid var(--edge); background: rgba(7,6,9,.9); }
+  .map svg { display: block; width: 100%; height: 100%; }
+  .case { fill: none; stroke: #07060a; stroke-width: 8;
+          stroke-linejoin: round; stroke-linecap: round; }
+  .zebra { fill: rgba(255,255,255,.028); }
+  .lbl.big { font-size: 13px; fill: var(--ink); }
+  .tick { stroke: var(--dim); stroke-width: .8; opacity: .5; }
+  .nm.big { font-size: 12px; }
+  .dust { stroke-width: 2.6; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+  .dust.on { stroke: #ff5a4d; }
+  .dust.off { stroke: #8a4d48; }
+  .dust.thin { stroke-width: 1.6; }
+  .blk { fill: #6a6772; stroke: #a49fae; stroke-width: 1.2; }
+  .blk.on { fill: #6e4a49; stroke: #c26b62; }
+  .tor.on { fill: var(--lit); }
+  .tor.off { fill: #6b4b49; }
+  .halo { fill: var(--red); opacity: .32; }
+  .tap.on { fill: #ff5a4d; }
+  .tap.off { fill: #8a4d48; }
+  .key { fill: var(--dim); font: 9px "DejaVu Sans Mono", monospace; }
+  .lev { stroke: #8b8693; stroke-width: 1; cursor: pointer; }
+  .lev.on { fill: #ff5a4d; stroke: #ffb4ac; }
+  .lev.off { fill: #34313b; }
+  .lev:hover { stroke: #fff; }
+  .dust.bridge { stroke-dasharray: 3 3; }
+  .bar { fill: none; stroke-width: 4.4; stroke-linecap: round; }
+  .bar.on { stroke: #ff5a4d; }
+  .bar.off { stroke: #8a4d48; }
+  .rep { fill: #33404a; stroke: #a8bcc8; stroke-width: 1.2; }
+  .rep.on { fill: #7a4f4d; stroke: #ff9b90; }
+  .pin.on { fill: #ff5a4d; }
+  .pin.off { fill: #8a4d48; }
+  .pin.bridge { fill: none; stroke: #6d3d39; stroke-width: 1; }
+  .blk.rep { fill: #4d5a62; stroke: #8fa6b2; }
+  .blk.rep.on { fill: #6e4a49; stroke: #c26b62; }
+  .hit { cursor: pointer; }
+  .row.cur { background: rgba(255,255,255,.07); box-shadow: inset 2px 0 0 var(--lit); }
+  .lbl { fill: var(--dim); font: 10px "DejaVu Sans Mono", monospace; }
+  .nm { fill: var(--ink); font: 9px "DejaVu Sans Mono", monospace; }
+  footer { color: var(--dim); font-size: 11px; margin-top: 14px; }
+  .fail { color: var(--lit); }
+</style>
+
+<div class="card">
+  <header>
+    <div class="brand"><i class="torch"></i> REDSTONER</div>
+    <div class="seg" id="seg"></div>
+    <button class="ghost" id="clear">clear</button>
+    <button class="ghost" id="copy">copy</button>
+  </header>
+  <main>
+    <div class="table"><div class="head" id="head"></div><div id="rows"></div></div>
+    <div class="out" id="out"></div>
+  </main>
+</div>
+
+<script src="redstoner.js"></script>
+<script>
+  // #3:1,2 -> three inputs, minterms 1 and 2 lit. Lets a build be reopened as-is.
+  const [hn, hm] = (location.hash.slice(1).split(":") + [""]).slice(0, 2);
+  let n = +hn >= 2 && +hn <= 5 ? +hn : 3;
+  // The self-check routes a handful of circuits, so it runs once at startup --
+  // not per frame, where it cost more than the drawing and evicted the router's
+  // cache every time.
+  let selfCheck = "";
+  try { check(); } catch (e) { selfCheck = e.message; }
+
+  let lev = new Set();                    // which input levers are up
+  let on = new Set((hm || "").split(",").filter(Boolean).map(Number).filter((m) => m < 2 ** n));
+
+  const seg = document.getElementById("seg");
+  for (const k of [2, 3, 4, 5]) {
+    const b = document.createElement("button");
+    b.textContent = k;
+    b.onclick = () => { n = k; on = new Set(); lev = new Set(); draw(); };
+    seg.append(b);
+  }
+  document.getElementById("clear").onclick = () => { on = new Set(); draw(); };
+  window.flip = (v) => { lev.has(v) ? lev.delete(v) : lev.add(v); draw(); };
+  document.getElementById("copy").onclick = () =>
+    navigator.clipboard.writeText(toText(build([...on], n)));
+
+  // A click paints the table at once and leaves the diagram to the next frame:
+  // routing a big circuit takes a moment, and a control that answers immediately
+  // feels responsive even when the picture follows a beat later. Rapid clicks
+  // coalesce -- only the last one is drawn.
+  let pending = 0;
+  function draw() {
+    paintTable();
+    if (pending) cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(() => {
+      pending = 0;
+      location.hash = `${n}:${[...on].sort((a, b) => a - b)}`;
+      render(build([...on], n));
+    });
+  }
+
+  function paintTable() {
+    [...seg.children].forEach((b) => b.setAttribute("aria-pressed", +b.textContent === n));
+    document.getElementById("head").innerHTML =
+      [...NAMES.slice(0, n)].map((v) => `<span>${v}</span>`).join("") + `<span class="o">out</span>`;
+
+    const rows = document.getElementById("rows");
+    rows.textContent = "";
+    for (let m = 0; m < 2 ** n; m++) {
+      const r = document.createElement("button");
+      r.className = "row";
+      r.dataset.on = on.has(m) ? 1 : 0;
+      if (m === [...NAMES.slice(0, n)].reduce((a, v) => a * 2 + (lev.has(v) ? 1 : 0), 0))
+        r.classList.add("cur");
+      r.innerHTML = [...bits(m, n)].map((b) => `<b>${b}</b>`).join("") + `<i class="dot"></i>`;
+      r.onclick = () => { on.has(m) ? on.delete(m) : on.add(m); draw(); };
+      rows.append(r);
+    }
+  }
+
+  // Draw the routed model: signals listed downwards on the left, the circuit
+  // evolving east, wires twisting around whatever is in the way. Corners are
+  // rounded because a straight line here would be a lie about the build.
+  // Draw the routed model as a horizontal diagram: one row per variable reading
+  // A -- inverter -- !A, the terms in a column beside them, OUT east from the
+  // middle. Every input arrives as an arrow into its block; the torch on the
+  // east side is the one output.
+  // Draw the routed model. Horizontal all the way: each variable owns a line, its
+  // inverter drops to a second line under it, gates hang off the lines to the
+  // east, and every output lands on one line along the bottom. Wires cross with a
+  // hop; each hop is a crossover gadget in game, which is why they are counted.
+  function layout(c) {
+    const m = route(c, n);
+    const CELL = m.cell, PAD = 78, TOP = 18, BS = CELL + 5;
+    const px = (x) => PAD + x * CELL, py = (y) => TOP + y * CELL;
+    const { IB, BE, BAND, first } = m.cols;
+    const pw = power(c, lev);
+    const k = (on) => (on ? "on" : "off");
+    const g = [];
+
+    // a wire: rounded corners, a hop where it crosses, cased so it reads on top
+    const wire = (cells, cls) => {
+      const pt = cells.map(([x, y, cr]) => [px(x), py(y), cr]);
+      if (pt.length < 2) return "";
+      let d = `M${pt[0][0]} ${pt[0][1]}`;
+      for (let i = 1; i < pt.length; i++) {
+        const [x1, y1, cr] = pt[i], [x0, y0] = pt[i - 1];
+        const dx = Math.sign(x1 - x0), dy = Math.sign(y1 - y0);
+        if (cr) {                                    // hop: a bump over the wire below
+          const R = 6.5, sweep = dx > 0 || dy < 0 ? 1 : 0;
+          d += ` L${x1 - dx * R} ${y1 - dy * R} A${R} ${R} 0 0 ${sweep}`
+             + ` ${x1 + dx * R} ${y1 + dy * R}`;
+        } else if (i < pt.length - 1) {
+          const [x2, y2] = pt[i + 1];
+          if ((x0 === x1) === (x1 === x2)) continue;  // straight through
+          const r = 4;
+          d += ` L${x1 + Math.sign(x0 - x1) * r} ${y1 + Math.sign(y0 - y1) * r}`
+             + ` Q${x1} ${y1} ${x1 + Math.sign(x2 - x1) * r} ${y1 + Math.sign(y2 - y1) * r}`;
+        } else d += ` L${x1} ${y1}`;
+      }
+      return `<path class="case" d="${d}"/><path class="dust ${cls}" d="${d}"/>`;
+    };
+    const line = (x1, y1, x2, y2, cls) => wire([[x1, y1], [x2, y2]], cls);
+    const arrow = (x, y, dx, dy, cls) => {
+      const ax = px(x) + dx * 7.5, ay = py(y) + dy * 7.5, w = 4.2;
+      return `<polygon class="pin ${cls}" points="${ax},${ay}
+        ${px(x) - dy * w},${py(y) - dx * w} ${px(x) + dy * w},${py(y) + dx * w}"/>`;
+    };
+
+    m.vars.forEach((v, i) => {                       // a band per variable, then its two lines
+      if (i % 2)
+        g.push(`<rect class="zebra" x="0" y="${py(v.row) - CELL}" width="${px(m.W)}"
+                 height="${py(v.nrow) - py(v.row) + 2 * CELL}"/>`);
+    });
+
+    const lastX = {};                                // draw no line past its last real use
+    for (const gt of m.gates)
+      for (const inp of gt.inputs)
+        for (const [x] of inp.path || [])
+          lastX[inp.sig] = Math.max(lastX[inp.sig] ?? 0, x);
+    const runsTo = (net, floor) => Math.max(floor, Math.min(BE, lastX[net] ?? 0));
+
+    for (const v of m.vars) {
+      const y = py(v.row), ny = py(v.nrow), nv = "n" + v.v;
+      g.push(`<rect class="lev ${k(pw[v.v])}" x="${px(-5)}" y="${y - 8}" width="18" height="16"
+               rx="3" onclick="flip('${v.v}')"><title>flip ${v.v}</title></rect>`,
+             `<text class="lbl big hit" x="${px(-2.4)}" y="${y + 5}" text-anchor="middle"
+               onclick="flip('${v.v}')">${v.v}</text>`,
+             line(-1.4, v.row, runsTo(v.v, v.inv ? IB - 1 : 1), v.row, k(pw[v.v])));
+      if (!v.inv) continue;
+      g.push(line(IB - 1, v.row, IB - 1, v.nrow, k(pw[v.v])),      // down into the inverter
+             `<rect class="blk ${k(pw[v.v])}" x="${px(IB) - BS / 2}" y="${ny - BS / 2}"
+               width="${BS}" height="${BS}" rx="2"/>`,
+             pw[nv] ? `<circle class="halo" cx="${px(IB + 1)}" cy="${ny}" r="6.5"/>` : "",
+             `<circle class="tor ${k(pw[nv])}" cx="${px(IB + 1)}" cy="${ny}" r="3.2"/>`,
+             line(IB + 1, v.nrow, runsTo(nv, IB + 2), v.nrow, k(pw[nv])),
+             `<text class="lbl" x="${px(IB + 2)}" y="${ny - 8}">!${v.v}</text>`);
+    }
+
+    for (const gt of m.gates) {                      // each term: inputs left, one output down
+      // a NOR's block is hot when its bar is; a direct term's repeater just passes through
+      const hot = gt.nor ? !pw[gt.name] : pw[gt.name];
+      for (const inp of gt.inputs) {
+        if (inp.bridged)
+          g.push(`<path class="dust bridge ${k(pw[inp.sig])}" d="M${px(BE)}
+                   ${py(m.rowOf[inp.sig])} H${px(gt.rp - 1)}"/>`);
+        else g.push(wire(inp.path, k(pw[inp.sig])));
+      }
+      if (gt.pipe) {
+        gt.feeds.forEach((f) =>
+          g.push(arrow(gt.rp - 1, f.row, 1, 0, k(pw[f.sig])),
+                 `<rect class="rep ${k(pw[f.sig])}" x="${px(gt.rp) - 7}" y="${py(f.row) - 8}"
+                   width="15" height="17" rx="2"/>`,
+                 `<text class="key" x="${px(gt.rp) - 4}" y="${py(f.row) + 4}">&#9656;</text>`),
+          );
+        g.push(`<path class="bar ${k(hot)}" d="M${px(gt.bar)} ${py(gt.top)}
+                 V${py(BAND) - BS / 2}"/>`);
+      } else g.push(arrow(gt.bar, BAND - 1, 0, 1, k(hot)));
+      g.push(`<rect class="blk ${gt.nor ? "" : "rep"} ${k(hot)}" x="${px(gt.bar) - BS / 2}"
+               y="${py(BAND) - BS / 2}" width="${BS}" height="${BS}" rx="2"/>`);
+      const lit = pw[gt.name];                       // only a NOR has a torch to light
+      g.push(lit && gt.nor ? `<circle class="halo" cx="${px(gt.bar)}" cy="${py(BAND + 1)}"
+               r="7"/>` : "",
+             gt.nor ? `<circle class="tor ${k(lit)}" cx="${px(gt.bar)}" cy="${py(BAND + 1)}"
+               r="3.4"/>`
+                    : `<circle class="tap ${k(lit)}" cx="${px(gt.bar)}" cy="${py(BAND + 1)}"
+               r="3.2"/>`,
+             `<text class="nm" x="${px(gt.bar)}" y="${py(BAND + 1) + 20}"
+               text-anchor="middle">${gt.label}</text>`,
+             `<line class="tick" x1="${px(gt.bar)}" y1="${py(BAND + 1) + 24}"
+               x2="${px(gt.bar)}" y2="${py(BAND + 1) + (m.gates.indexOf(gt) % 2 ? 40 : 29)}"/>`,
+             `<text class="key" x="${px(gt.bar)}" y="${py(BAND + 1)
+               + (m.gates.indexOf(gt) % 2 ? 44 : 33)}" text-anchor="middle">${gt.expr}</text>`);
+    }
+
+    g.push(line(first, BAND + 1, m.CX + 3, BAND + 1, k(pw.OUT)),   // one line, all the way east
+           arrow(m.CX + 2, BAND + 1, 1, 0, k(pw.OUT)),
+           `<text class="nm big" x="${px(m.CX + 3) + 12}" y="${py(BAND + 1) + 5}">OUT</text>`);
+
+    const w = px(m.CX + 3) + 78, h = py(BAND + 1) + 52;
+    return `<div class="map"><svg viewBox="0 0 ${w} ${h}"
+             preserveAspectRatio="xMidYMid meet"
+             style="min-width:${Math.round(w * 0.72)}px"
+             >${g.join("")}</svg></div>`
+      + `<!--split--><footer>Each variable owns a line; its inverter drops to a second line`
+      + ` under it, so A and !A are never one wire. A term takes each input through a repeater`
+      + ` into one bar &mdash; without those the bar would short its inputs together &mdash; and`
+      + ` the block's torch drops onto the single output line.`
+      + (m.hops ? ` ${m.hops} crossing${m.hops > 1 ? "s" : ""} (the hops) need a crossover on a`
+                  + ` second layer; everything else is flat.`
+                : ` Nothing crosses: the whole circuit is one layer.`)
+      + `</footer>`;
+  }
+
+  function render(c) {
+    const out = document.getElementById("out");
+    if (c.kind !== "sop") {
+      out.innerHTML = `<div class="expr">OUT = <em>${c.kind === "one" ? "always on" : "never on"}</em></div>
+        <footer>${c.kind === "one" ? "No gates. One torch on a block, or a lever."
+                                   : "No circuit. Leave the line unpowered."}</footer>`;
+      return;
+    }
+    const pretty = (s) => s.replace(/!(\w)/g, "<em>!</em>$1").replace(/\|/g, "<em>|</em>");
+    const [map, note] = layout(c).split("<!--split-->");
+    out.innerHTML = `
+      <div class="expr">OUT = ${pretty(c.expr)}</div>
+      <div class="cost">
+        <div class="chip"><b>${c.torches}</b> torches</div>
+        <div class="chip"><b>${c.terms.length}</b> terms</div>
+        <div class="chip"><b>${c.depth + (route(c, n).reps ? 1 : 0)}</b> redstone ticks</div>
+        <div class="chip">OUT now <b>${power(c, lev).OUT ? "on" : "off"}</b></div>
+        ${route(c, n).reps ? `<div class="chip"><b>${route(c, n).reps}</b> repeaters</div>` : ""}
+        ${route(c, n).hops ? `<div class="chip"><b>${route(c, n).hops}</b> on a 2nd layer</div>` : ""}
+      </div>
+      ${map}
+      <div class="detail">
+        ${c.inv.length ? `<h2>inverters &middot; shared</h2>` + c.inv.map((v) =>
+          `<div class="gate"><code>n${v}</code><span>= NOT(${v})</span></div>`).join("") : ""}
+        <h2>terms &middot; west to east</h2>
+        ${route(c, n).gates.map((gt) =>
+          `<div class="gate"><code>${gt.label}</code><span>= ${gt.pipe
+            ? `NOR(${gt.sigs.join(", ")})`
+            : gt.nor ? `NOT(${gt.sigs[0]})`
+                     : `${gt.sigs[0]} through a repeater`}</span>
+           <span style="margin-left:auto">${gt.expr}</span></div>`).join("")}
+        <h2>output</h2>
+        <div class="gate"><span>${route(c, n).gates.length > 1
+          ? `every torch drops onto one line &mdash; that line is OUT, and the OR costs nothing`
+          : `one torch, straight onto the output line`}</span></div>
+        ${note}
+        <footer id="ft">${selfCheck
+          ? `<span class="fail">self-check failed: ${selfCheck}</span>`
+          : `Every cell is the same one: torch on a block, dust into the block.
+             Dust over 15 blocks: add a repeater.`}</footer>
+      </div>`;
+  }
+  draw();
+</script>
