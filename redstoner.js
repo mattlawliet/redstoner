@@ -211,7 +211,7 @@ function plan(c, n) {
 // on a second layer, which is also why it is priced so far above a turn.
 //
 // ponytail: the crossing model is a footprint of three cells -- ramp, cross,
-// ramp -- with the crossed wire exempt from the touching rule along it. Good
+// ramp -- with the crossed cell exempt from the touching rule. Good
 // enough to place and count them; the gadget itself is the builder's business.
 let memo = null;                                    // one entry: the circuit on screen
 
@@ -298,8 +298,9 @@ function routeOnce(c, n, planBus, order, rgap, band, outFirst) {
 
   const solid = (net) => net === "#" || net === "#r";
   // Only dust merges dust: a block is not a conductor, and diagonals do not
-  // connect. `exempt` is the wire being hopped over -- that one is on another
-  // layer for these cells, so touching it is fine.
+  // connect. `exempt` is the key of the cell being hopped over -- the hop is on
+  // another layer there, so touching it is fine. Only that cell: the crossed wire
+  // may bend right beside a ramp, and touching it there is a short.
   const open = (x, y, sig, exempt, skips) => {
     if (x < 0 || y < 0 || x >= W || y >= H) return false;
     const here = occ.get(x * 1000 + y);
@@ -307,7 +308,7 @@ function routeOnce(c, n, planBus, order, rgap, band, outFirst) {
     for (let d = 0; d < 4; d++) {
       const nx = x + (d === 0 ? 1 : d === 1 ? -1 : 0), ny = y + (d === 2 ? 1 : d === 3 ? -1 : 0);
       const o = occ.get(nx * 1000 + ny);
-      if (o === undefined || o === sig || o === exempt || o === "#" || o === "#r") continue;
+      if (o === undefined || o === sig || nx * 1000 + ny === exempt || o === "#" || o === "#r") continue;
       if (skips.has(nx * 1000 + ny)) continue;
       return false;
     }
@@ -387,7 +388,7 @@ function routeOnce(c, n, planBus, order, rgap, band, outFirst) {
         const [dx, dy] = DIRS[dj];
         const step = [[1, [[x + dx, y + dy]]]];        // plain step
         if (crossable(x + 2 * dx, y + 2 * dy, dj)) {   // or ramp, hop, ramp
-          const ex = get(x + 2 * dx, y + 2 * dy);
+          const ex = key(x + 2 * dx, y + 2 * dy);
           if (open(x + dx, y + dy, sig, ex, skips) && open(x + 3 * dx, y + 3 * dy, sig, ex, skips))
             step.push([13, [[x + dx, y + dy], [x + 2 * dx, y + 2 * dy, 1],
                             [x + 3 * dx, y + 3 * dy]]]);
@@ -486,7 +487,10 @@ function check() {
   }
   // Routing must be electrically legal: no two different signals touching.
   for (const [mins, n] of [[[1, 2], 2], [[1, 2, 3], 2], [[3, 5, 6, 7], 3],
-                           [[1, 7, 8, 14], 4], [[0, 7, 9, 14, 15], 4]]) {
+                           [[1, 7, 8, 14], 4], [[0, 7, 9, 14, 15], 4],
+                           // these bend a wire right beside the spot where it is hopped
+                           [[0, 1, 2, 7, 8, 11, 13, 14], 4], [[1, 2, 5, 6, 7, 8, 9, 11, 14], 4],
+                           [[0, 3, 4, 5, 7, 8, 11, 12, 13, 14, 16, 17, 18, 20, 21, 25, 26, 27, 28, 31], 5]]) {
     const m = route(build(mins, n), n), cells = new Map(m.occ);
     const at = (x, y) => cells.get(x + "," + y);
     const over = new Set(m.over);            // a hop: those two wires are on different layers
